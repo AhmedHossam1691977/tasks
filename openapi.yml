@@ -1,0 +1,660 @@
+openapi: 3.0.3
+info:
+  title: Electro Pi - Project & Task Management API
+  version: 1.0.0
+  description: API documentation for auth, users, projects, and tasks modules.
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:3000
+    description: Local
+
+tags:
+  - name: Auth
+    description: Authentication and password flows
+  - name: Users
+    description: User management endpoints
+  - name: Projects
+    description: Project management endpoints
+  - name: Tasks
+    description: Task management endpoints
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        meta:
+          type: object
+          properties:
+            status:
+              type: integer
+            success:
+              type: boolean
+        error:
+          type: object
+          properties:
+            message:
+              type: string
+
+    UserRole:
+      type: string
+      enum: [ADMIN, MEMBER]
+
+    ProjectStatus:
+      type: string
+      enum: [PLANNING, ACTIVE, ON_HOLD, COMPLETED, CANCELLED]
+
+    TaskStatus:
+      type: string
+      enum: [PENDING, IN_PROGRESS, DONE]
+
+    TaskPriority:
+      type: string
+      enum: [LOW, MEDIUM, HIGH, URGENT]
+
+    SignupRequest:
+      type: object
+      required: [name, email, password, confirmPassword]
+      properties:
+        name:
+          type: string
+          example: Ahmed Hossam
+        email:
+          type: string
+          format: email
+          example: ahmed@example.com
+        phoneNumber:
+          type: string
+          example: "01000000002"
+        password:
+          type: string
+          example: "12345678"
+        confirmPassword:
+          type: string
+          example: "12345678"
+        role:
+          $ref: "#/components/schemas/UserRole"
+
+    SigninRequest:
+      type: object
+      required: [identifier, password]
+      properties:
+        identifier:
+          type: string
+          description: Email or phone number
+          example: admin@electropi.com
+        password:
+          type: string
+          example: "12345678"
+
+    ChangePasswordRequest:
+      type: object
+      required: [password, newPassword]
+      properties:
+        password:
+          type: string
+        newPassword:
+          type: string
+
+    ForgetPasswordRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+
+    VerifyCodeRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          example: "123456"
+
+    ResetPasswordRequest:
+      type: object
+      required: [email, newPassword, confirmPassword]
+      properties:
+        email:
+          type: string
+          format: email
+        newPassword:
+          type: string
+        confirmPassword:
+          type: string
+
+    CreateProjectRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: "#/components/schemas/ProjectStatus"
+
+    UpdateProjectRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: "#/components/schemas/ProjectStatus"
+
+    CreateTaskRequest:
+      type: object
+      required: [title, projectId]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: "#/components/schemas/TaskStatus"
+        priority:
+          $ref: "#/components/schemas/TaskPriority"
+        dueDate:
+          type: string
+          format: date-time
+        projectId:
+          type: string
+
+    UpdateTaskRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: "#/components/schemas/TaskStatus"
+        priority:
+          $ref: "#/components/schemas/TaskPriority"
+        dueDate:
+          type: string
+          format: date-time
+
+    UpdateMeRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        phoneNumber:
+          type: string
+
+    UpdateUserStatusRequest:
+      type: object
+      required: [isActive]
+      properties:
+        isActive:
+          type: boolean
+
+security:
+  - bearerAuth: []
+
+paths:
+  /api/v1/auth/signup:
+    post:
+      tags: [Auth]
+      operationId: signup
+      summary: Register user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupRequest"
+      responses:
+        "201":
+          description: Registered successfully
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/auth/signin:
+    post:
+      tags: [Auth]
+      operationId: signin
+      summary: Login user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SigninRequest"
+      responses:
+        "200":
+          description: Logged in successfully
+        "401":
+          description: Invalid credentials
+
+  /api/v1/auth/change-password:
+    patch:
+      tags: [Auth]
+      operationId: changePassword
+      summary: Change current user password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "200":
+          description: Password changed
+        "401":
+          description: Unauthorized
+
+  /api/v1/auth/forget-password:
+    post:
+      tags: [Auth]
+      operationId: forgetPassword
+      summary: Send reset code
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgetPasswordRequest"
+      responses:
+        "200":
+          description: Code sent
+        "404":
+          description: User not found
+
+  /api/v1/auth/verify-reset-code:
+    post:
+      tags: [Auth]
+      operationId: verifyResetCode
+      summary: Verify password reset code
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyCodeRequest"
+      responses:
+        "200":
+          description: Code verified
+        "400":
+          description: Invalid code
+
+  /api/v1/auth/reset-password:
+    patch:
+      tags: [Auth]
+      operationId: resetPassword
+      summary: Reset password after code verification
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "200":
+          description: Password reset successfully
+        "400":
+          description: Reset not verified
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Logout current user
+      responses:
+        "200":
+          description: Logged out
+        "401":
+          description: Unauthorized
+
+  /api/v1/users/me:
+    get:
+      tags: [Users]
+      operationId: getMe
+      summary: Get current user profile
+      responses:
+        "200":
+          description: Profile fetched
+        "401":
+          description: Unauthorized
+    patch:
+      tags: [Users]
+      operationId: updateMe
+      summary: Update current user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMeRequest"
+      responses:
+        "200":
+          description: Profile updated
+        "401":
+          description: Unauthorized
+
+  /api/v1/users:
+    get:
+      tags: [Users]
+      operationId: getAllUsers
+      summary: Get all users (Admin)
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: limit
+          schema:
+            type: integer
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: role
+          schema:
+            $ref: "#/components/schemas/UserRole"
+        - in: query
+          name: isActive
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Users fetched
+        "403":
+          description: Forbidden
+    post:
+      tags: [Users]
+      operationId: createUser
+      summary: Create user (Admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupRequest"
+      responses:
+        "201":
+          description: User created
+        "403":
+          description: Forbidden
+
+  /api/v1/users/{id}:
+    get:
+      tags: [Users]
+      operationId: getUserById
+      summary: Get single user (Admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User fetched
+        "403":
+          description: Forbidden
+    patch:
+      tags: [Users]
+      operationId: updateUserById
+      summary: Update user by ID (Self or Admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMeRequest"
+      responses:
+        "200":
+          description: User updated
+        "403":
+          description: Forbidden
+    delete:
+      tags: [Users]
+      operationId: deleteUser
+      summary: Delete user (Admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User deleted
+        "403":
+          description: Forbidden
+
+  /api/v1/users/{id}/status:
+    patch:
+      tags: [Users]
+      operationId: updateUserStatus
+      summary: Update user status (Admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserStatusRequest"
+      responses:
+        "200":
+          description: User status updated
+        "403":
+          description: Forbidden
+
+  /api/v1/projects:
+    post:
+      tags: [Projects]
+      operationId: createProject
+      summary: Create project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectRequest"
+      responses:
+        "201":
+          description: Project created
+        "401":
+          description: Unauthorized
+    get:
+      tags: [Projects]
+      operationId: getProjects
+      summary: Get all projects for authenticated user
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: limit
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Projects fetched
+        "401":
+          description: Unauthorized
+
+  /api/v1/projects/{id}:
+    get:
+      tags: [Projects]
+      operationId: getProjectById
+      summary: Get single project
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project fetched
+        "404":
+          description: Not found
+    patch:
+      tags: [Projects]
+      operationId: updateProject
+      summary: Update project
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProjectRequest"
+      responses:
+        "200":
+          description: Project updated
+        "404":
+          description: Not found
+    delete:
+      tags: [Projects]
+      operationId: deleteProject
+      summary: Delete project
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project deleted
+        "404":
+          description: Not found
+
+  /api/v1/tasks:
+    post:
+      tags: [Tasks]
+      operationId: createTask
+      summary: Create task under project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskRequest"
+      responses:
+        "201":
+          description: Task created
+        "404":
+          description: Project not found
+
+  /api/v1/tasks/project/{projectId}:
+    get:
+      tags: [Tasks]
+      operationId: getTasksByProject
+      summary: Get all tasks for specific project
+      parameters:
+        - in: path
+          name: projectId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: status
+          schema:
+            $ref: "#/components/schemas/TaskStatus"
+        - in: query
+          name: priority
+          schema:
+            $ref: "#/components/schemas/TaskPriority"
+      responses:
+        "200":
+          description: Tasks fetched
+        "404":
+          description: Project not found
+
+  /api/v1/tasks/{id}:
+    get:
+      tags: [Tasks]
+      operationId: getTaskById
+      summary: Get single task by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Task fetched
+        "404":
+          description: Task not found
+    patch:
+      tags: [Tasks]
+      operationId: updateTask
+      summary: Update task
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTaskRequest"
+      responses:
+        "200":
+          description: Task updated
+        "404":
+          description: Task not found
+    delete:
+      tags: [Tasks]
+      operationId: deleteTask
+      summary: Delete task
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Task deleted
+        "404":
+          description: Task not found
